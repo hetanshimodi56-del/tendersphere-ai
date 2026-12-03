@@ -1,7 +1,8 @@
 """Flask application entry point for TenderSphere AI."""
 
 import os
-from flask import Flask, jsonify
+from pathlib import Path
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from config import Config
 from extensions import db, migrate
@@ -26,6 +27,18 @@ def create_app(config_class=Config):
     )
 
     register_blueprints(app)
+
+    frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        @app.get("/", defaults={"path": ""})
+        @app.get("/<path:path>")
+        def serve_spa(path: str):
+            if path.startswith("api/") or path == "api":
+                return jsonify({"error": "Resource not found."}), 404
+            target = frontend_dist / path
+            if path and target.is_file():
+                return send_from_directory(frontend_dist, path)
+            return send_from_directory(frontend_dist, "index.html")
 
     @app.after_request
     def apply_security_headers(response):
