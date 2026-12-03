@@ -2,9 +2,10 @@
 
 import os
 import smtplib
+import xml.etree.ElementTree as ET
+import zipfile
 from email.message import EmailMessage
 from flask import current_app
-from docx import Document as DocxDocument
 from openpyxl import load_workbook
 from pypdf import PdfReader
 from extensions import db
@@ -28,14 +29,28 @@ def extract_text_from_file(file_path: str, filename: str) -> str:
             parts = [page.extract_text() or "" for page in reader.pages]
             return "\n".join(p.strip() for p in parts if p.strip())
         if ext == "docx":
-            doc = DocxDocument(file_path)
-            lines = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
-            for table in doc.tables:
-                for row in table.rows:
-                    cells = [c.text.strip() for c in row.cells if c.text.strip()]
-                    if cells:
-                        lines.append(" | ".join(cells))
-            return "\n".join(lines)
+            try:
+                from docx import Document as DocxDocument
+
+                doc = DocxDocument(file_path)
+                lines = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+                for table in doc.tables:
+                    for row in table.rows:
+                        cells = [c.text.strip() for c in row.cells if c.text.strip()]
+                        if cells:
+                            lines.append(" | ".join(cells))
+                return "\n".join(lines)
+            except Exception:
+                # Pure-Python stdlib DOCX extractor fallback when native lxml DLLs are blocked
+                with zipfile.ZipFile(file_path) as zf:
+                    xml_bytes = zf.read("word/document.xml")
+                root = ET.fromstring(xml_bytes)
+                ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                lines = [
+                    "".join(t.text or "" for t in p.findall(".//w:t", ns)).strip()
+                    for p in root.findall(".//w:p", ns)
+                ]
+                return "\n".join(ln for ln in lines if ln)
         if ext in ("xlsx", "xlsm"):
             wb = load_workbook(file_path, read_only=True, data_only=True)
             lines = []
