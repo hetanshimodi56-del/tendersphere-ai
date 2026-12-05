@@ -21,4 +21,4 @@ COPY backend/ ./
 COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
 
 EXPOSE 5000
-CMD ["sh", "-c", "python seed.py || true; gunicorn -w 2 -b 0.0.0.0:${PORT:-5000} 'app:create_app()'"]
+CMD ["sh", "-c", "python seed.py || true; gunicorn --preload -w 2 -b 0.0.0.0:${PORT:-5000} 'app:create_app()'"]

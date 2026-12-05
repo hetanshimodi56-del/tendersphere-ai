@@ -37,8 +37,9 @@ def create_app(config_class=Config):
                 return jsonify({"error": "Resource not found."}), 404
             target = frontend_dist / path
             if path and target.is_file():
-                return send_from_directory(frontend_dist, path)
-            return send_from_directory(frontend_dist, "index.html")
+                max_age = 31536000 if path.startswith("assets/") else 300
+                return send_from_directory(frontend_dist, path, max_age=max_age)
+            return send_from_directory(frontend_dist, "index.html", max_age=0)
 
     @app.after_request
     def apply_security_headers(response):
